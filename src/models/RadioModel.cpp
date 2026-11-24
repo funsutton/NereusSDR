@@ -22,6 +22,10 @@
 // Modification history (NereusSDR):
 //   2026-11-25 - The window's profile manager learns each request's command
 //                 id. J.J. Boyd (KG4VCF), AI-assisted via Claude Code.
+//   2026-11-24 - A new receiver applies Setup > General > New Slice after
+//                the copy. Absent choices keep the copy, and lock, mute,
+//                RIT and XIT off. NereusSDR-original. J.J. Boyd (KG4VCF),
+//                AI-assisted via xAI Grok.
 //   2026-11-22 - PR 809 review: txProfile.save and txProfile.import refuse a
 //                 name with a control character or over 64 characters, and
 //                 import passes on the manager's own reason for a value.
@@ -2032,6 +2036,7 @@ mw0lge@grange-lane.co.uk
 #include "core/cat/CatService.h"
 #include "core/cat/CatSettings.h"
 #include "RadioModel.h"
+#include "NewSliceDefaults.h"
 #include "core/ClarityController.h"
 #include "core/session/RemoteDevicesState.h"
 #include "core/AmModulationAnalyzer.h"
@@ -17947,6 +17952,13 @@ int RadioModel::addSliceImpl(int requestedId, const QString& initialPanId,
                 slice->copyNoiseReductionFrom(*seedFrom);
                 if (!currentAdded()) { return -1; }
             }
+        }
+        if (newReceiver) {
+            // Setup > General > New Slice. A row left on its usual choice
+            // keeps the copy above. Lock, mute, RIT and XIT stay off
+            // unless the operator said otherwise.
+            NewSliceDefaults::apply(*slice, hasSeed ? seedFrom : nullptr);
+            if (!currentAdded()) { return -1; }
         }
     }
 
