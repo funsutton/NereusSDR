@@ -51,6 +51,17 @@ under **iPhone and iPad app** and reach phones and iPads with its next build.
   ([#797](https://github.com/boydsoftprez/NereusSDR/pull/797),
   [#808](https://github.com/boydsoftprez/NereusSDR/pull/808))
 
+### Receive
+
+- **Choose how a new slice opens.** Setup > General > New Slice sets the
+  mode, filter, AGC, AGC offset, noise reduction, noise blanker, squelch, step, volume,
+  lock, mute, RIT and XIT a new slice starts with. +RX, Ctrl+R and Add slice
+  on the pan use those choices. A row left on its usual choice still copies
+  the slice you are on, and lock, mute, RIT and XIT still start off. The new
+  slice stays on your frequency and keeps the sample rate of the receiver it
+  joins. The choices belong to the Core, so every window on the station
+  shares them.
+
 ### Roundtable
 
 - **Roundtable moves off the spectrum on the desktop.** While Roundtable is on,
