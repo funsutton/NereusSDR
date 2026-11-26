@@ -15,8 +15,11 @@
 //   2026-11-30 - spectrumFeedHold: the desktop spectrum's I/Q held per
 //                stream into blocks of about 4 ms (I/Q handoff plan Task 3).
 //                J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-11-26 - newSliceBandNotUsed: New Slice's Band had no free
+//                receiver. J.J. Boyd (KG4VCF), AI tooling Claude Code /
+//                Opus 5.5.
 //   2026-11-24 - A new receiver applies the Core's New Slice choices
-//                after the copy. NereusSDR-original. J.J. Boyd (KG4VCF),
+//                after the copy. NereusSDR-original. Brian Sutton (W4KZO),
 //                AI-assisted via xAI Grok.
 //   2026-11-22 - Receive leveler reset count per slice
 //                (m_rxLevelerResetCounts). NereusSDR-original. J.J. Boyd
@@ -7019,6 +7022,10 @@ signals:
     // been reached; `reason` is sliceCapReason()'s words. MainWindow shows
     // it as a toast.
     void sliceAddRejected(QString reason);
+    /// A new slice opened where it was copied to, because Setup > General >
+    /// New Slice names a band no receiver could be given to. The slice was
+    /// added; `reason` is the operator's words. MainWindow shows it.
+    void newSliceBandNotUsed(int sliceId, const QString& reason);
     /// See reportStationBandStackRefused().
     void stationBandStackRefused(const QString& reason);
     /// R-R3-47 / R-R3-22: the Core refused a request for an accessory's own
