@@ -1,66 +1,20 @@
 # Changelog
 
-## [2026.12.0] - 2026-12-03
-
-Changes since desktop/Core 2026.11.1. Update the Core and desktop together.
-The iPhone and iPad app is delivered separately. Changes in that app are listed
-under **iPhone and iPad app** and reach phones and iPads with its next build.
-
-[Website](https://nereussdr.com/) · [User guide](https://nereussdr.com/manual/) · [Discord](https://discord.gg/m35ERjwRe)
-
-### Recordings
-
-- **Record your contacts.** Press **Record** on any slice flag and the Core
-  records what you hear on that slice, with your own voice while you
-  transmit, as MP3 or WAV. Every window and phone on the Core sees it
-  recording and can stop it. It can start by itself when you transmit and
-  stop after a quiet stretch. Files are named with the date, time,
-  frequency, mode and, from Roundtable, the other station's call, such as
-  `2026-11-15 1432Z 7.236.400 LSB K4ABC.mp3`. **Play** on the flag plays a
-  recording through the speakers of the device that pressed it, and
-  right-click **Play** lists the slice's last eight. The **Recordings** panel
-  and window find, rename, copy and delete them. **File > Settings... >
-  Cores > Recordings** chooses the disk, MP3 or WAV, and whether the two
-  sides are kept together or apart.
-- **Send a recording on the air.** Key while a recording plays and it goes
-  out instead of your mic, from where it was playing, at a fixed level.
-  Unkey and it comes back to your speaker. EQ, compressor, leveler, CFC and
-  phase rotator are off while it goes out, each with a switch to keep it on.
-- **Voice keyer.** Eight voice messages, kept on the Core. Record them in
-  the **Voice keyer** panel and send them from the panel, from the new
-  **VOICE** button beside TUNE and MOX, or with **F1** to **F8**. The radio
-  keys, sends and unkeys by itself, and **Repeat** sends again after a wait.
-  **VOICE**, Escape, PTT or MOX stops it. In CW modes **F1** to **F8** send
-  CW messages instead; **Ctrl+F1** to **F8** always send CW messages and
-  **Ctrl+Shift+F1** to **F8** always send voice messages.
-- **Digital Spectrum Recorder.** The Core keeps the band on its disk in a
-  loop, 10 GB at first. Drag the waterfall back and let go, and the slice
-  plays from that moment; tune to hear any other signal that was there. The
-  waterfall, spectrum and S-meter go back with it. **LIVE** returns, and PTT
-  while you are back in time puts you live on the frequency you were hearing. **SAVE** keeps a stretch of the whole band, or
-  just its sound. **File > Settings... > Cores > Digital Spectrum Recorder**
-  sets the disk and the size. It stays off on a Core whose only disk is an
-  SD card, and starts off in a desktop window running its own radio.
-- A window or phone connected to an older Core shows these controls grayed
-  with "This Core needs an update for recordings." MP3 files are made with
-  LAME and played with minimp3; a Core without LAME saves WAV and says so.
-- **VOICE can leave the main screen.** **Show the VOICE button beside TUNE and
-  MOX** in **Cores > Recordings**, or **Show the VOICE button beside PTT** in
-  the phone's **Tools > Voice Keyer**, takes it off that device. The voice
-  keyer panel and the hot keys still send messages.
-  ([#797](https://github.com/boydsoftprez/NereusSDR/pull/797),
-  [#808](https://github.com/boydsoftprez/NereusSDR/pull/808))
+## [Unreleased]
 
 ### Receive
 
 - **Choose how a new slice opens.** Setup > General > New Slice sets the
-  band, mode, filter, AGC, AGC offset, noise reduction, noise blanker, squelch, step, volume,
-  lock, mute, RIT and XIT a new slice starts with. +RX, Ctrl+R and Add slice
-  on the pan use those choices. A row left on its usual choice still copies
-  the slice you are on, and lock, mute, RIT and XIT still start off. The new
-  slice stays on your frequency and keeps the sample rate of the receiver it
-  joins. The choices belong to the Core, so every window on the station
-  shares them.
+  band, mode, filter, AGC, AGC-T, AGC offset, noise reduction, noise blanker,
+  squelch, step, volume, lock, mute, RIT and XIT a new slice starts with.
+  +RX, Ctrl+R and Add slice on the pan use those choices. A row left on its
+  usual choice still copies the slice you are on, and lock, mute, RIT and
+  XIT still start off. The new slice stays on your frequency and keeps the
+  sample rate of the receiver it joins. When a band is chosen and no
+  receiver is free for it, the slice opens on the band you are on and a
+  note says why. The choices belong to the Core, so every window on the
+  Core shares them. Contributed by Brian Sutton.
+
 
 ### Roundtable
 
@@ -285,6 +239,57 @@ under **iPhone and iPad app** and reach phones and iPads with its next build.
   yellow. The room it frees goes to the spectrum and waterfall. A grid text
   color you chose in Setup is kept; larger label sizes still make the row
   taller.
+
+## [2026.12.0] - 2026-12-03
+
+Changes since desktop/Core 2026.11.1. Update the Core and desktop together.
+The iPhone and iPad app is delivered separately. Changes in that app are listed
+under **iPhone and iPad app** and reach phones and iPads with its next build.
+
+[Website](https://nereussdr.com/) · [User guide](https://nereussdr.com/manual/) · [Discord](https://discord.gg/m35ERjwRe)
+
+### Recordings
+
+- **Record your contacts.** Press **Record** on any slice flag and the Core
+  records what you hear on that slice, with your own voice while you
+  transmit, as MP3 or WAV. Every window and phone on the Core sees it
+  recording and can stop it. It can start by itself when you transmit and
+  stop after a quiet stretch. Files are named with the date, time,
+  frequency, mode and, from Roundtable, the other station's call, such as
+  `2026-11-15 1432Z 7.236.400 LSB K4ABC.mp3`. **Play** on the flag plays a
+  recording through the speakers of the device that pressed it, and
+  right-click **Play** lists the slice's last eight. The **Recordings** panel
+  and window find, rename, copy and delete them. **File > Settings... >
+  Cores > Recordings** chooses the disk, MP3 or WAV, and whether the two
+  sides are kept together or apart.
+- **Send a recording on the air.** Key while a recording plays and it goes
+  out instead of your mic, from where it was playing, at a fixed level.
+  Unkey and it comes back to your speaker. EQ, compressor, leveler, CFC and
+  phase rotator are off while it goes out, each with a switch to keep it on.
+- **Voice keyer.** Eight voice messages, kept on the Core. Record them in
+  the **Voice keyer** panel and send them from the panel, from the new
+  **VOICE** button beside TUNE and MOX, or with **F1** to **F8**. The radio
+  keys, sends and unkeys by itself, and **Repeat** sends again after a wait.
+  **VOICE**, Escape, PTT or MOX stops it. In CW modes **F1** to **F8** send
+  CW messages instead; **Ctrl+F1** to **F8** always send CW messages and
+  **Ctrl+Shift+F1** to **F8** always send voice messages.
+- **Digital Spectrum Recorder.** The Core keeps the band on its disk in a
+  loop, 10 GB at first. Drag the waterfall back and let go, and the slice
+  plays from that moment; tune to hear any other signal that was there. The
+  waterfall, spectrum and S-meter go back with it. **LIVE** returns, and PTT
+  while you are back in time puts you live on the frequency you were hearing. **SAVE** keeps a stretch of the whole band, or
+  just its sound. **File > Settings... > Cores > Digital Spectrum Recorder**
+  sets the disk and the size. It stays off on a Core whose only disk is an
+  SD card, and starts off in a desktop window running its own radio.
+- A window or phone connected to an older Core shows these controls grayed
+  with "This Core needs an update for recordings." MP3 files are made with
+  LAME and played with minimp3; a Core without LAME saves WAV and says so.
+- **VOICE can leave the main screen.** **Show the VOICE button beside TUNE and
+  MOX** in **Cores > Recordings**, or **Show the VOICE button beside PTT** in
+  the phone's **Tools > Voice Keyer**, takes it off that device. The voice
+  keyer panel and the hot keys still send messages.
+  ([#797](https://github.com/boydsoftprez/NereusSDR/pull/797),
+  [#808](https://github.com/boydsoftprez/NereusSDR/pull/808))
 
 ## [2026.11.1] - 2026-11-08
 
