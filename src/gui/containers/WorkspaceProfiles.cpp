@@ -535,6 +535,7 @@ WorkspaceProfiles::Result WorkspaceProfiles::switchTo(const QString& id)
     emit profilesChanged();
     emit activeChanged(id);
     endStep(QStringLiteral("profilesChanged + activeChanged handlers"));
+    ProfileSwitchTrace::markReturned();
     // The first event-loop turn after the switch: everything up to here
     // ran before the window could paint.
     const int gen = ProfileSwitchTrace::generation();
