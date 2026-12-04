@@ -7,6 +7,10 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-04 - During a timed profile switch, the store-commit and
+//                 registry triggers of a reconcile are logged
+//                 (ProfileSwitchTrace). J.J. Boyd (KG4VCF),
+//                 AI-assisted via Anthropic Claude Code.
 //   2026-12-03 - A folded QRZ lookup is written on the container
 //                 (qrzCollapsed) and opened folded. The remembered place
 //                 stays the expanded card. Moving it onto an edge clears
@@ -322,6 +326,7 @@ mw0lge@grange-lane.co.uk
 //============================================================================================//
 
 #include "ContainerManager.h"
+#include "ProfileSwitchTrace.h"
 #include "gui/ScopedChildWidget.h"
 #include "gui/meters/MeterPoller.h"
 #include "ContainerArrangeController.h"
@@ -563,7 +568,12 @@ void ContainerManager::setWorkspaceAdapter(ContainerWorkspaceStore* store, Conta
     if (!store || !registry) { return; }
     m_arrange = new ContainerArrangeController(*store, this, this);
     m_storageError = store->loadError();
-    connect(store, &ContainerWorkspaceStore::committed, this, [this] { reconcileWorkspace(m_store->snapshot()); });
+    connect(store, &ContainerWorkspaceStore::committed, this, [this] {
+        if (ProfileSwitchTrace::active()) {
+            qCDebug(lcContainerTiming).noquote() << QStringLiteral("profile switch: reconcile trigger = store committed (reconciling %1)").arg(m_reconciling);
+        }
+        reconcileWorkspace(m_store->snapshot());
+    });
     const auto recoverLoadedWorkspace = [this] {
         // A good reload ended a state that refused every save. Saving resumes
         // at once (geometry capture waits on m_storageError), from the layout
@@ -578,6 +588,9 @@ void ContainerManager::setWorkspaceAdapter(ContainerWorkspaceStore* store, Conta
         if (!m_storageError.isEmpty()) { recoverLoadedWorkspace(); }
     });
     connect(registry, &ContainerContentRegistry::runtimeChanged, this, [this] {
+        if (ProfileSwitchTrace::active()) {
+            qCDebug(lcContainerTiming).noquote() << QStringLiteral("profile switch: reconcile trigger = registry runtimeChanged (reconciling %1)").arg(m_reconciling);
+        }
         if (!m_reconciling && m_store) { reconcileWorkspace(m_store->snapshot()); }
     });
     if (m_splitter) {
