@@ -16,10 +16,14 @@
 #include "core/LogCategories.h"
 
 #include <QElapsedTimer>
-#include <algorithm>
+#include <QHash>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
+#include <QVector>
+
+#include <algorithm>
 
 namespace NereusSDR::ProfileSwitchTrace {
 
@@ -40,6 +44,19 @@ struct State {
     double maxStallAt = 0.0;
     double secondStall = 0.0;
     QTimer* watchdog = nullptr;
+    // After switchTo returns: every event delivery the GUI thread makes,
+    // timed by GuiApplication::notify, so layout and paint can be split
+    // by event type and receiver class.
+    bool switchReturned = false;
+    double returnedAt = 0.0;
+    struct Tally {
+        int count = 0;
+        double ms = 0.0;
+        double maxMs = 0.0;
+    };
+    QHash<QString, Tally> afterByKind;   // "d<depth> <type> <class>"
+    QStringList afterTimeline;           // depth-1 deliveries of 8 ms or more
+    double afterDepth1Ms = 0.0;
 };
 
 inline State& state()
@@ -67,6 +84,49 @@ inline void step(const QString& what, double ms)
     qCDebug(lcContainerTiming).noquote()
         << QStringLiteral("profile switch [%1]: %2 took %3 ms (at %4 ms)")
                .arg(state().name, what, fmt(ms), fmt(elapsedMs()));
+}
+
+// switchTo has returned: what follows is layout and paint.
+inline void markReturned()
+{
+    State& s = state();
+    if (!s.active) {
+        return;
+    }
+    s.switchReturned = true;
+    s.returnedAt = elapsedMs();
+}
+
+inline bool timingEvents()
+{
+    return state().active && state().switchReturned;
+}
+
+// One event delivery after the switch returned. depth 1 is a delivery
+// straight from the event loop; deeper ones are nested inside it.
+inline void eventDelivered(int depth, const char* type, const char* className,
+                           const QString& objectName, double startAt, double ms)
+{
+    State& s = state();
+    if (!s.active || !s.switchReturned) {
+        return;
+    }
+    if (depth <= 3) {
+        const QString key = QStringLiteral("d%1 %2 %3")
+            .arg(depth).arg(QLatin1String(type), QLatin1String(className));
+        State::Tally& t = s.afterByKind[key];
+        ++t.count;
+        t.ms += ms;
+        t.maxMs = std::max(t.maxMs, ms);
+    }
+    if (depth == 1) {
+        s.afterDepth1Ms += ms;
+        if (ms >= 8.0 && s.afterTimeline.size() < 60) {
+            s.afterTimeline.append(QStringLiteral("at %1 ms: %2 ms %3 -> %4%5")
+                .arg(fmt(startAt), fmt(ms), QLatin1String(type), QLatin1String(className),
+                     objectName.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(objectName)));
+        }
+    }
 }
 
 inline void meterInitialized(double ms)
@@ -120,6 +180,39 @@ inline void finish()
                .arg(s.meterReleases)
                .arg(s.meterFirstRenders)
                .arg(fmt(s.lastFirstRenderAt), fmt(s.maxStall), fmt(s.maxStallAt), fmt(s.secondStall));
+    qCDebug(lcContainerTiming).noquote()
+        << QStringLiteral("profile switch [%1] after switchTo returned at %2 ms: %3 ms in "
+                          "event-loop deliveries; slow ones:")
+               .arg(s.name, fmt(s.returnedAt), fmt(s.afterDepth1Ms));
+    for (const QString& line : std::as_const(s.afterTimeline)) {
+        qCDebug(lcContainerTiming).noquote() << QStringLiteral("  ") + line;
+    }
+    QVector<QPair<QString, State::Tally>> kinds;
+    for (auto it = s.afterByKind.cbegin(); it != s.afterByKind.cend(); ++it) {
+        if (it.value().ms >= 2.0) {
+            kinds.append({it.key(), it.value()});
+        }
+    }
+    std::sort(kinds.begin(), kinds.end(), [](const auto& a, const auto& b) {
+        return a.first.left(2) != b.first.left(2) ? a.first < b.first : a.second.ms > b.second.ms;
+    });
+    qCDebug(lcContainerTiming).noquote()
+        << QStringLiteral("profile switch [%1] after return, by depth, event type and receiver "
+                          "(2 ms or more):").arg(s.name);
+    int perDepth = 0;
+    QString lastDepth;
+    for (const auto& [key, t] : std::as_const(kinds)) {
+        if (key.left(2) != lastDepth) {
+            lastDepth = key.left(2);
+            perDepth = 0;
+        }
+        if (++perDepth > 20) {
+            continue;
+        }
+        qCDebug(lcContainerTiming).noquote()
+            << QStringLiteral("  %1: %2 ms over %3, longest %4 ms")
+                   .arg(key, fmt(t.ms)).arg(t.count).arg(fmt(t.maxMs));
+    }
     s.active = false;
 }
 
