@@ -7,6 +7,11 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-06 - The reconcile's property setters run inside a style
+//                 batch, so each container's sheet is set once per
+//                 reconcile. A drop in Arrange froze the window for 2 to
+//                 3 s. Brian Sutton (W4KZO), AI-assisted via Anthropic
+//                 Claude Code.
 //   2026-12-04 - During a timed profile switch, the store-commit and
 //                 registry triggers of a reconcile are logged
 //                 (ProfileSwitchTrace). J.J. Boyd (KG4VCF),
@@ -1420,6 +1425,11 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
         // An applets-only commit, or one that only folds the QRZ lookup,
         // changes none of these.
         if (!appletVisibilityOnly && !qrzFoldOnly) {
+            // One sheet set for all of these, not one per setter: each set
+            // re-polishes every meter in the container. The set still
+            // happens on every reconcile; a docked panel on Windows needs
+            // that re-polish to show (7cd61fbb9).
+            c->beginStyleBatch();
             c->setDockMode(d.dockMode); c->setNotes(d.name); c->setRxSource(d.config.value("rxSource").toInt(1));
             c->setAxisLock(d.anchor); c->setLocked(lockApplies() && d.locked); c->setAutoHeight(d.autoHeight);
             c->setPopOutShell(d.popOutShell);
@@ -1451,6 +1461,7 @@ void ContainerManager::reconcileWorkspace(const WorkspaceDocument& document)
             c->setBorder(d.config.value(QLatin1String(ContainerWidget::kBorderConfigKey)).toBool(false));
             c->setBorderColor(QColor(d.config.value("borderColor").toString())); c->setNoControls(d.config.value("noControls").toBool(false));
             c->setPinOnTop(d.config.value("pinOnTop").toBool(false));
+            c->endStyleBatch();
         }
         propertiesNs += part.nsecsElapsed();
         part.start();
