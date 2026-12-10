@@ -7,6 +7,10 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-10 - switchTo covers the workspace windows with snapshots while
+//                 the target settles (WorkspaceSwitchCover), then cross-fades
+//                 to it. Brian Sutton (W4KZO), AI-assisted via
+//                 Claude Code / Opus 5.5.
 //   2026-12-04 - Pan container plan phase 4: createBlank, an Empty profile
 //                 with the main pan area off (a blank canvas), and the summary
 //                 says when a profile has no main pan area. J.J. Boyd
@@ -32,6 +36,7 @@
 #include "ContainerWidget.h"
 #include "ContainerWorkspaceStore.h"
 #include "ProfileSwitchTrace.h"
+#include "WorkspaceSwitchCover.h"
 #include "core/AppSettings.h"
 #include "core/LogCategories.h"
 
@@ -41,6 +46,7 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QScopeGuard>
 #include <QScreen>
 #include <QSet>
 #include <QTimer>
@@ -507,6 +513,10 @@ WorkspaceProfiles::Result WorkspaceProfiles::switchTo(const QString& id)
         return {Status::Ok, {}, id};
     }
     ProfileSwitchTrace::begin(m_state.profiles.at(target).name);
+    // Snapshots hide the intermediate frames while the target settles; the
+    // reveal timing starts when this returns, on every path.
+    WorkspaceSwitchCover::begin();
+    const auto revealCover = qScopeGuard([] { WorkspaceSwitchCover::switchFinished(); });
     QElapsedTimer stepTimer;
     stepTimer.start();
     const auto endStep = [&stepTimer](const QString& what) {
