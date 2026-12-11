@@ -7,6 +7,28 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-10 - moveEvent: a moved container re-places its native views
+//                 (followNativeViews). With native siblings off on macOS a
+//                 meter's Metal view is native and the container is not;
+//                 Qt left the view where the container had been, so a Clock
+//                 moved on the canvas showed an empty frame until a profile
+//                 switch. A raised container restacks them too
+//                 (restackNativeViews): a Clock raised over Tattletales drew
+//                 its frame on top and its face under the meters. Brian
+//                 Sutton (W4KZO), AI-assisted via Claude Code / Opus 5.5.
+//   2026-12-10 - Copy to Workspace: the options and right-click menus list
+//                 the other workspace profiles and copy the container, whole,
+//                 into one. Brian Sutton (W4KZO), AI-assisted via Claude Code
+//                 / Opus 5.5.
+//   2026-12-10 - The group header, resize edges and corner grip stack
+//                 above a native meter view (stackAboveNativeViews): with a
+//                 hidden header, Arrange draws them over the content, and on
+//                 macOS a meter's native view covered them -- no hand cursor
+//                 and no drag on a Clock or Band Buttons container. J.J. Boyd
+//                 (KG4VCF), AI-assisted via Anthropic Claude Code.
+//   2026-12-10 - Scale to Window: setWindowScale multiplies the content
+//                 zoom shown; contentZoom() stays the operator's, as saved.
+//                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
 //   2026-12-06 - A style batch (beginStyleBatch / endStyleBatch) sets the
 //                 sheet once for a run of setters. With the workspace look
 //                 on, a clear-background container set it 6 to 7 times
@@ -289,6 +311,7 @@ mw0lge@grange-lane.co.uk
 #include "gui/styles/WorkspacePreview.h"
 #include "gui/styles/WorkspaceStyle.h"
 #include "WorkspaceHeader.h"
+#include "gui/NativeOverlay.h"
 #include "EdgeDockStrip.h"
 
 #include <QUuid>
@@ -302,10 +325,13 @@ mw0lge@grange-lane.co.uk
 #include <QStringList>
 #include <QCursor>
 #include <QPainter>
+#include <QMoveEvent>
+#include <QWindow>
 #include <QResizeEvent>
 #include <QScopedValueRollback>
 #include <QScreen>
 #include <algorithm>
+#include <cmath>
 
 namespace NereusSDR {
 
@@ -663,6 +689,14 @@ void ContainerWidget::buildWorkspaceHeader()
     }
     m_chromeRules += QStringLiteral(
         "QWidget#containerResizeEdgeRight, QWidget#containerResizeEdgeBottom { background: transparent; }\n");
+    // A hidden header is drawn over the content while arranging, and the
+    // edges and corner always are. Over a meter's native view (macOS,
+    // native siblings off) they would be drawn under it and never get the
+    // pointer; native, the raise in placeWorkspaceOverlays() keeps them on
+    // top.
+    for (QWidget* overlay : {static_cast<QWidget*>(m_groupHeader), m_edgeRight, m_edgeBottom, m_resizeGrip}) {
+        stackAboveNativeViews(overlay);
+    }
 }
 
 int ContainerWidget::headerExtent() const
@@ -782,6 +816,102 @@ void ContainerWidget::placeWorkspaceOverlays()
                               WorkspaceCornerGrip::kSize, WorkspaceCornerGrip::kSize));
 }
 
+namespace {
+// A native view inside a container that is not native itself (a meter's
+// Metal view on macOS with Qt::AA_DontCreateNativeWidgetSiblings, its
+// ancestors kept alien) has a window placed relative to its native parent.
+// When the container moves, Qt does not move that window, so the view
+// stays where the container was. Each one is put back over its widget.
+void followNativeViews(QWidget* root)
+{
+    if (root->internalWinId()) {
+        return; // Native itself: its children's windows move with it.
+    }
+    const auto descendants = root->findChildren<QWidget*>();
+    for (QWidget* w : descendants) {
+        if (w->isWindow() || !w->internalWinId()) {
+            continue;
+        }
+        QWindow* window = w->windowHandle();
+        QWidget* nativeParent = w->nativeParentWidget();
+        // Only a window still a child of its native parent's: one moved
+        // elsewhere (the Intel spectrum detach) is placed by its owner.
+        if (!window || !nativeParent || window->parent() != nativeParent->windowHandle()) {
+            continue;
+        }
+        const QRect wanted(w->mapTo(nativeParent, QPoint(0, 0)), w->size());
+        if (window->geometry() != wanted) {
+            window->setGeometry(wanted);
+        }
+    }
+}
+
+// Raising an alien widget reorders the widgets but not the native views
+// in it: each is a window under its native parent's, stacked on its own.
+// These raise, in paint order, the native views at `level` under `w`; a
+// native widget's own descendants move with its window.
+void raiseNativeViews(QWidget* w, QWindow* level)
+{
+    if (w->isWindow()) {
+        return;
+    }
+    if (w->internalWinId()) {
+        QWindow* window = w->windowHandle();
+        if (window && window->parent() == level) {
+            window->raise();
+        }
+        return;
+    }
+    for (QObject* child : w->children()) {
+        if (auto* childWidget = qobject_cast<QWidget*>(child)) {
+            raiseNativeViews(childWidget, level);
+        }
+    }
+}
+
+// After a stacking change of `root` (alien): its native views, then those
+// of everything painted after it, are raised in paint order, so the views
+// stack as the widgets do. What is painted before it is left alone.
+void restackNativeViews(QWidget* root)
+{
+    QWidget* nativeParent = root->internalWinId() ? nullptr : root->nativeParentWidget();
+    QWindow* level = nativeParent ? nativeParent->windowHandle() : nullptr;
+    if (!level) {
+        return;
+    }
+    raiseNativeViews(root, level);
+    for (QWidget* w = root; w != nativeParent; w = w->parentWidget()) {
+        QWidget* parent = w->parentWidget();
+        if (!parent) {
+            break;
+        }
+        bool after = false;
+        for (QObject* sibling : parent->children()) {
+            if (sibling == w) {
+                after = true;
+            } else if (auto* siblingWidget = qobject_cast<QWidget*>(sibling); after && siblingWidget) {
+                raiseNativeViews(siblingWidget, level);
+            }
+        }
+    }
+}
+} // namespace
+
+void ContainerWidget::moveEvent(QMoveEvent* event)
+{
+    QWidget::moveEvent(event);
+    followNativeViews(this);
+}
+
+bool ContainerWidget::event(QEvent* event)
+{
+    const bool handled = QWidget::event(event);
+    if (event->type() == QEvent::ZOrderChange) {
+        restackNativeViews(this);
+    }
+    return handled;
+}
+
 void ContainerWidget::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
@@ -844,9 +974,24 @@ void ContainerWidget::populateWorkspaceMenu(QMenu& menu)
     // The switch, not a Shift hold: choosing it while Shift is held turns
     // the switch on.
     arrange->setChecked(m_arrangeSwitchOn);
+    addCopyToWorkspaceMenu(menu);
     if (auto* host = qobject_cast<ContainerContentHost*>(m_content)) {
         menu.addSeparator();
         host->addContentsMenu(menu);
+    }
+}
+
+void ContainerWidget::addCopyToWorkspaceMenu(QMenu& menu)
+{
+    // The whole container, into another workspace at the same place.
+    const CopyTargets targets = m_copyTargets ? m_copyTargets() : CopyTargets{};
+    if (targets.isEmpty()) {
+        return;
+    }
+    auto* copy = menu.addMenu(tr("Copy to Workspace"));
+    copy->setObjectName(QStringLiteral("copyToWorkspaceMenu"));
+    for (const auto& [id, name] : targets) {
+        copy->addAction(name, this, [this, id] { emit copyToWorkspaceRequested(id); });
     }
 }
 
@@ -1013,6 +1158,7 @@ void ContainerWidget::contextMenuEvent(QContextMenuEvent *event)
         arrange->setCheckable(true);
         arrange->setChecked(m_arrangeSwitchOn);
     }
+    addCopyToWorkspaceMenu(menu);
     if (auto *host = qobject_cast<ContainerContentHost *>(m_content)) {
         host->addContentsMenu(menu);
     }
@@ -1038,7 +1184,18 @@ void ContainerWidget::setContentZoom(double zoom)
     zoom = std::clamp(zoom, WidgetZoom::kMinimum, WidgetZoom::kMaximum);
     m_contentZoom = zoom;
     if (auto* host = qobject_cast<ContainerContentHost*>(m_content)) {
-        host->setContentZoom(zoom);
+        host->setContentZoom(zoom * m_windowScale);
+    }
+}
+
+void ContainerWidget::setWindowScale(double scale)
+{
+    if (!(scale > 0.0) || std::abs(scale - m_windowScale) < 1e-6) {
+        return;
+    }
+    m_windowScale = scale;
+    if (auto* host = qobject_cast<ContainerContentHost*>(m_content)) {
+        host->setContentZoom(m_contentZoom * m_windowScale);
     }
 }
 
@@ -1076,7 +1233,7 @@ void ContainerWidget::setContent(QWidget* widget)
     m_content = widget;
     if (auto* host = qobject_cast<ContainerContentHost*>(m_content)) {
         host->setFreeSizing(m_freeSizing);
-        host->setContentZoom(m_contentZoom);
+        host->setContentZoom(m_contentZoom * m_windowScale);
     }
     if (m_content) {
         m_content->setParent(m_contentHolder);

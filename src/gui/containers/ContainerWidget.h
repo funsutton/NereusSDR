@@ -11,6 +11,19 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-10 - moveEvent and event(): a moved container re-places its
+//                 native views (a meter's Metal view on macOS), and a
+//                 raised one restacks them over what it now covers. They
+//                 had stayed where the container was, and under a
+//                 container it was raised over. Brian Sutton (W4KZO),
+//                 AI-assisted via Claude Code / Opus 5.5.
+//   2026-12-10 - Copy to Workspace: the options menu lists the other
+//                 workspace profiles and copies the container, whole, into
+//                 one. Brian Sutton (W4KZO), AI-assisted via Claude Code /
+//                 Opus 5.5.
+//   2026-12-10 - Scale to Window: setWindowScale multiplies the content
+//                 zoom shown; contentZoom() stays the operator's, as saved.
+//                 J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude Code.
 //   2026-12-06 - beginStyleBatch / endStyleBatch: a reconcile sets each
 //                 container's style sheet once, not once per setter.
 //                 Brian Sutton (W4KZO), AI-assisted via Anthropic Claude
@@ -338,6 +351,11 @@ public:
     /// without zooming. Saved per container (config "zoom").
     void setContentZoom(double zoom);
     double contentZoom() const { return m_contentZoom; }
+    /// Scale to Window (JJ, 2026-12-10): the factor the manager shows this
+    /// free container at to fit the window. The content is shown zoomed by
+    /// contentZoom() times this; neither is saved through it.
+    void setWindowScale(double scale);
+    double windowScale() const { return m_windowScale; }
     bool edgeMovesOffered() const { return m_edgeMovesOffered; }
 
     // --- Axis Lock ---
@@ -467,6 +485,11 @@ public:
     static constexpr int kActiveSliceSource = 0;
     // Whether a slice id (0 for A) exists; unset, every slice counts.
     void setSliceAvailability(std::function<bool(int sliceId)> available);
+    // Workspace preview: the profiles a container can be copied into, as
+    // (id, name) pairs, for the options menu's Copy to Workspace. Unset or
+    // empty, the menu offers none.
+    using CopyTargets = QVector<std::pair<QString, QString>>;
+    void setCopyTargets(std::function<CopyTargets()> targets) { m_copyTargets = std::move(targets); }
     // The saved choice the menu checks: Active slice, or rxSource().
     void setFollowsSelectedRx(bool follows) { m_followsSelectedRx = follows; }
     bool followsSelectedRx() const { return m_followsSelectedRx; }
@@ -576,6 +599,8 @@ signals:
     // a valid destination commits; Escape or a lost mouse grab cancels.
     void moveToEdgeRequested(DockEdge edge);
     void placeFreeRequested();
+    // Workspace preview: Copy to Workspace chose the profile `profileId`.
+    void copyToWorkspaceRequested(const QString& profileId);
     void edgeDragStarted();
     void edgeDragMoved(const QPoint& globalPos);
     void edgeDragFinished(const QPoint& globalPos);
@@ -628,6 +653,8 @@ protected:
     void mouseMoveEvent(QMouseEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    void moveEvent(QMoveEvent* event) override;
+    bool event(QEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
@@ -645,6 +672,9 @@ private:
     void resizeQrzFrame(const QSize& frame);
     void requestPinOnTop(bool pin);
     void populateWorkspaceMenu(QMenu& menu);
+    // Copy to Workspace, in the options and right-click menus; nothing
+    // when there is no other workspace.
+    void addCopyToWorkspaceMenu(QMenu& menu);
     void buildUI();
     void updateTitleBar();
     void updateTitle();
@@ -694,6 +724,7 @@ private:
     bool m_freeSizing{false};
     bool m_edgeMovesOffered{true};
     double m_contentZoom{1.0};
+    double m_windowScale{1.0};
     double m_zoomStart{1.0};
     bool m_zoomResize{false};
 
@@ -796,6 +827,7 @@ private:
     bool m_followsSelectedRx{false};
     int m_sourceMenuRx{0};
     std::function<bool(int)> m_sliceAvailable;
+    std::function<CopyTargets()> m_copyTargets;
     Qt::Orientations m_resizeAxes{Qt::Horizontal | Qt::Vertical};
     DockEdge m_dockEdge{DockEdge::Right};
     int m_gridPx{0};

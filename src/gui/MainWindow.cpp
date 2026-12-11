@@ -11,6 +11,14 @@
 //
 // =================================================================
 // Modification history (NereusSDR):
+//   2026-12-10 - Copy to Workspace: a container's options menu copies it,
+//                 whole and at the same place, into another workspace
+//                 profile. Brian Sutton (W4KZO), AI-assisted via Claude Code
+//                 / Opus 5.5.
+//   2026-12-10 - Containers > Scale Canvas to Window, per workspace: free
+//                 containers grow and shrink with the window, proportions
+//                 kept. J.J. Boyd (KG4VCF), AI-assisted via Anthropic Claude
+//                 Code.
 //   2026-12-09: roundtablePeekHostFor's comment: the canvas inspector is a
 //               native window on macOS; the Intel detach is off for now.
 //               Brian Sutton (W4KZO), AI-assisted via Claude Code / Opus 5.5.
@@ -15033,6 +15041,35 @@ void MainWindow::setupWorkspaceProfiles()
     connect(m_workspaceProfiles, &WorkspaceProfiles::profileError, this, [this](const QString& error) {
         showToast(tr("Workspace profile: %1").arg(error), ToastSeverity::Warning, 6000);
     });
+    // Copy to Workspace: every profile but the one on screen.
+    m_containerManager->setCopyTargets([profiles = QPointer<WorkspaceProfiles>(m_workspaceProfiles)] {
+        QVector<std::pair<QString, QString>> targets;
+        if (!profiles) {
+            return targets;
+        }
+        for (const QString& id : profiles->ids()) {
+            if (id != profiles->activeId()) {
+                targets.append({id, profiles->name(id)});
+            }
+        }
+        return targets;
+    });
+    connect(m_containerManager, &ContainerManager::copyToWorkspaceRequested, this,
+            [this](const QString& containerId, const QString& profileId) {
+                const auto result = m_workspaceProfiles->copyContainerTo(containerId, profileId);
+                if (!result.ok()) {
+                    // profileError has shown the reason.
+                    return;
+                }
+                const QString name = m_workspaceProfiles->name(profileId);
+                if (result.skipped.isEmpty()) {
+                    showToast(tr("Copied to %1").arg(name), ToastSeverity::Info, 3000);
+                } else {
+                    showToast(tr("Copied to %1, without %2: that workspace already shows it")
+                                  .arg(name, result.skipped.join(QStringLiteral(", "))),
+                              ToastSeverity::Warning, 6000);
+                }
+            });
     // The rail rests as the active badge just left of the centre title
     // and fans out on hover, click or Tab. The title label is found by
     // its text: TitleBar has no accessor for it.
@@ -16233,6 +16270,21 @@ void MainWindow::buildMenuBar()
         connect(canvasDefaultAction, &QAction::triggered, m_containerManager,
                 [this]() { m_containerManager->setCanvasColor(QColor()); });
         connect(m_containerManager, &ContainerManager::canvasColorChanged, this, applyCanvasColor);
+        // Scale to Window, per workspace (JJ, 2026-12-10): the free
+        // containers grow and shrink with the window, proportions kept.
+        QAction* scaleAction = containersMenu->addAction(QStringLiteral("&Scale Canvas to Window"));
+        scaleAction->setObjectName(QStringLiteral("containersCanvasScaleToWindow"));
+        scaleAction->setCheckable(true);
+        scaleAction->setToolTip(QStringLiteral(
+            "On: your free containers grow and shrink with the window, keeping the layout's "
+            "proportions (down to half size). Saved with the workspace profile."));
+        const auto applyScale = [scaleAction](bool on) {
+            QSignalBlocker block(scaleAction);
+            scaleAction->setChecked(on);
+        };
+        applyScale(m_containerManager->canvasScaleToWindow());
+        connect(scaleAction, &QAction::toggled, m_containerManager, &ContainerManager::setCanvasScaleToWindow);
+        connect(m_containerManager, &ContainerManager::canvasScaleToWindowChanged, this, applyScale);
         // Named arrangements: switch, save and share them.
         QAction* profilesAction = containersMenu->addAction(QStringLiteral("Manage Workspace &Profiles\u2026"));
         profilesAction->setObjectName(QStringLiteral("containersManageProfiles"));
