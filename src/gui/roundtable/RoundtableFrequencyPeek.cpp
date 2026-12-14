@@ -306,8 +306,15 @@ RoundtableFrequencyPeek::RoundtableFrequencyPeek(QWidget* anchor, QWidget* surfa
     m_messages = new QPushButton(QStringLiteral("Messages"), this);
     m_messages->setObjectName(QStringLiteral("roundtablePeekMessages"));
     m_messages->setFocusPolicy(Qt::NoFocus);
-    m_messages->setStyleSheet(buttons);
-    connect(m_messages, &QPushButton::clicked, this, [this]() { emit messagesRequested(m_view.card.hz); });
+    m_messages->setCheckable(true);
+    m_messages->setToolTip(QStringLiteral("Messages"));
+    m_messages->setStyleSheet(buttons + QStringLiteral(
+        "QPushButton:checked { background: #2f5f92; border-color: #5e8db8; color: #ffffff; }"));
+    connect(m_messages, &QPushButton::clicked, this, [this]() {
+        // The click flips the check on its own. The window decides whether it is open.
+        m_messages->setChecked(m_messagesOpen);
+        emit messagesRequested(m_view.card.hz);
+    });
     m_close = new QToolButton(this);
     m_close->setObjectName(QStringLiteral("roundtablePeekClose"));
     m_close->setFocusPolicy(Qt::NoFocus);
@@ -443,6 +450,13 @@ QSize RoundtableFrequencyPeek::logicalSize() const
 int RoundtableFrequencyPeek::inspectorWidth() const
 {
     return scaled(kWidth);
+}
+
+void RoundtableFrequencyPeek::setMessagesOpen(bool open)
+{
+    m_messagesOpen = open;
+    m_messages->setChecked(open);
+    m_messages->setToolTip(open ? QStringLiteral("Close messages") : QStringLiteral("Messages"));
 }
 
 void RoundtableFrequencyPeek::applyScaleToChildren()
